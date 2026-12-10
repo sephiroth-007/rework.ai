@@ -79,7 +79,7 @@ export default function App() {
       const sc = await supabase.from('scenes').insert(rows).select()
       if (sc.error) throw sc.error
       await setStatus(jobId, { status: 'done', summary: result.summary, characters: result.characters })
-      await extractFrames(file, jobId, sc.data).catch(() => {})
+      await extractFrames(file, jobId, sc.data).catch((e) => setErr('Scenes saved, but frames failed: ' + e.message + ' (open the storyboard and press Get frames)'))
     } catch (e) {
       const msg = e.message || 'Something went wrong'
       setErr(msg)
