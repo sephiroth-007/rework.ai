@@ -4,6 +4,7 @@ import { getKey, saveKey, clearKey, getModel, saveModel, DEFAULT_MODEL, getImage
 import { extractFrames } from './lib/frames'
 import { analyzeVideo, MAX_INLINE_MB } from './lib/gemini'
 import Storyboard from './Storyboard'
+import Landing from './Landing'
 
 function Settings({ onClose }) {
   const [val, setVal] = useState(getKey())
@@ -104,10 +105,11 @@ export default function App() {
         <b>Blueprint</b>
         <button className="ghost" onClick={() => setSettings(true)}>Settings</button>
       </header>
+      <Landing />
       <main>
-        <section className="hero">
+        <section className="hero" id="upload">
           <p className="tag">See how any AI video was made</p>
-          <h1>REVERSE ENGINEER<br />ANY VIDEO</h1>
+          <h2>TRY IT ON A CLIP</h2>
           <p className="sub">Upload a clip. Get a scene-by-scene blueprint with camera, lighting, style and prompts you can remix.</p>
           <button className="pill" disabled={busy} onClick={() => input.current.click()}>
             <span className="arrow">→</span>{busy ? 'WORKING…' : 'UPLOAD VIDEO'}
