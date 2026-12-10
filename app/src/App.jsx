@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './lib/supabase'
-import { getKey, saveKey, clearKey, getModel, saveModel, DEFAULT_MODEL } from './lib/key'
+import { getKey, saveKey, clearKey, getModel, saveModel, DEFAULT_MODEL, getImageModel, saveImageModel, DEFAULT_IMAGE_MODEL } from './lib/key'
+import { extractFrames } from './lib/frames'
 import { analyzeVideo, MAX_INLINE_MB } from './lib/gemini'
+import Storyboard from './Storyboard'
 
 function Settings({ onClose }) {
   const [val, setVal] = useState(getKey())
   const [model, setModel] = useState(getModel())
+  const [imgModel, setImgModel] = useState(getImageModel())
   const [show, setShow] = useState(false)
   return (
     <div className="scrim" onClick={onClose}>
@@ -18,9 +21,11 @@ function Settings({ onClose }) {
         </div>
         <label>Model</label>
         <input type="text" value={model} onChange={(e) => setModel(e.target.value)} placeholder={DEFAULT_MODEL} />
+        <label>Image model (only works with a billed key)</label>
+        <input type="text" value={imgModel} onChange={(e) => setImgModel(e.target.value)} placeholder={DEFAULT_IMAGE_MODEL} />
         <p className="muted">Key and model are stored only in this browser. If you get a "model not found" error, copy a current model name from AI Studio.</p>
         <div className="row">
-          <button className="pill" onClick={() => { saveKey(val); saveModel(model); onClose() }}>Save</button>
+          <button className="pill" onClick={() => { saveKey(val); saveModel(model); saveImageModel(imgModel); onClose() }}>Save</button>
           <button className="ghost" onClick={() => { clearKey(); setVal('') }}>Clear key</button>
         </div>
       </div>
@@ -33,6 +38,7 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [settings, setSettings] = useState(false)
+  const [selected, setSelected] = useState(null)
   const input = useRef()
 
   useEffect(() => {
@@ -65,12 +71,14 @@ export default function App() {
       const ins = await supabase.from('jobs').insert({ file_path: path, file_name: file.name }).select().single()
       if (ins.error) throw ins.error
       jobId = ins.data.id
+      setSelected(jobId)
       await setStatus(jobId, { status: 'analyzing' })
       const result = await analyzeVideo(file, key, getModel())
       const rows = result.scenes.map((s, i) => ({ job_id: jobId, idx: i, start_s: s.start, end_s: s.end, data: s, prompt: s.prompt }))
-      const sc = await supabase.from('scenes').insert(rows)
+      const sc = await supabase.from('scenes').insert(rows).select()
       if (sc.error) throw sc.error
       await setStatus(jobId, { status: 'done', summary: result.summary, characters: result.characters })
+      await extractFrames(file, jobId, sc.data).catch(() => {})
     } catch (e) {
       const msg = e.message || 'Something went wrong'
       setErr(msg)
@@ -78,6 +86,17 @@ export default function App() {
     }
     setBusy(false)
   }
+
+  async function remove(j) {
+    if (!confirm('Delete this video and its scenes?')) return
+    await supabase.storage.from('videos').remove([j.file_path])
+    const { data: kf } = await supabase.storage.from('keyframes').list(j.id)
+    if (kf?.length) await supabase.storage.from('keyframes').remove(kf.map((f) => `${j.id}/${f.name}`))
+    await supabase.from('jobs').delete().eq('id', j.id)
+    setJobs((prev) => prev.filter((x) => x.id !== j.id))
+    if (selected === j.id) setSelected(null)
+  }
+  const selectedJob = jobs.find((j) => j.id === selected)
 
   return (
     <>
@@ -100,12 +119,14 @@ export default function App() {
           <h3>Recent jobs</h3>
           {jobs.length === 0 && <p className="muted">Nothing yet. Upload a short video to begin.</p>}
           {jobs.map((j) => (
-            <div className="job" key={j.id}>
-              <span>{j.file_name}</span>
-              <em>{j.status}{j.status === 'failed' && j.error ? `: ${j.error.slice(0, 60)}` : ''}</em>
+            <div className={'job' + (j.id === selected ? ' active' : '')} key={j.id}>
+              <button className="link" onClick={() => setSelected(j.id)}>{j.file_name}</button>
+              <em>{j.status}{j.status === 'failed' && j.error ? `: ${j.error.slice(0, 40)}` : ''}</em>
+              <button className="ghost small danger" onClick={() => remove(j)}>Delete</button>
             </div>
           ))}
         </section>
+        {selectedJob && <Storyboard job={selectedJob} />}
       </main>
       {settings && <Settings onClose={() => setSettings(false)} />}
     </>

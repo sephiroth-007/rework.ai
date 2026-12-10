@@ -8,3 +8,6 @@ export const saveKey = (v) => s(K, v)
 export const clearKey = () => { try { localStorage.removeItem(K) } catch {} }
 export const getModel = () => g(M) || DEFAULT_MODEL
 export const saveModel = (v) => s(M, v || DEFAULT_MODEL)
+export const DEFAULT_IMAGE_MODEL = 'gemini-3.1-flash-lite-image'
+export const getImageModel = () => g('gemini_image_model') || DEFAULT_IMAGE_MODEL
+export const saveImageModel = (v) => s('gemini_image_model', v || DEFAULT_IMAGE_MODEL)

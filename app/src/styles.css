@@ -20,3 +20,27 @@ h1{font-family:Anton,Impact,'Arial Narrow',sans-serif;font-weight:400;font-size:
 .sheet h3{margin:0}.row{display:flex;gap:10px}
 input[type=password],input[type=text]{flex:1;background:rgba(0,0,0,.35);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.job{display:flex;gap:12px;align-items:center}.job .link{flex:1;text-align:left}.job.active .link{color:var(--red)}
+.link{background:none;border:0;color:var(--text);cursor:pointer;padding:0;font:inherit}
+.small{padding:6px 12px;font-size:13px}.danger{color:#ff7a8a}
+.board{margin-top:28px}.board h2{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.02em}
+.player{width:100%;max-height:420px;border-radius:20px;background:#000;border:1px solid var(--line)}
+.sub.left{margin:14px 0;text-align:left;max-width:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}
+.chip{background:rgba(232,33,63,.16);border:1px solid rgba(232,33,63,.4);border-radius:999px;padding:4px 12px;font-size:12px}
+.skeleton{padding:28px;text-align:center;color:var(--muted);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.5}}
+.scenes{display:grid;gap:16px;margin-top:16px}
+.scene{padding:20px}.scene header{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.scene header .ghost{margin-left:auto}
+.scene dl{display:grid;grid-template-columns:90px 1fr;gap:6px 12px;margin:12px 0}.scene dt{color:var(--muted)}.scene dd{margin:0}
+.prompt{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}.prompt p{margin:0;line-height:1.5}
+@media (max-width:560px){.scene dl{grid-template-columns:1fr}.scene dt{margin-top:6px}}
+.look{padding:16px;margin:16px 0;display:grid;gap:8px}.look input{background:rgba(0,0,0,.35);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.frame{margin:0}.frame figcaption{color:var(--muted);font-size:12px;margin-bottom:6px}
+.frame img,.frame .empty{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.35)}
+.frame .empty{display:grid;place-items:center;color:var(--muted);font-size:13px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+a.ghost,label.ghost{display:inline-block;text-decoration:none;color:var(--text);cursor:pointer}
+.pill.small:not(:has(.arrow)){padding:8px 16px;font-size:13px}
+@media (max-width:560px){.pair{grid-template-columns:1fr}}

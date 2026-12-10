@@ -28,25 +28,48 @@ const toBase64 = (file) => new Promise((res, rej) => {
   r.readAsDataURL(file)
 })
 
+const FALLBACKS = ['gemini-3.6-flash', 'gemini-3.5-flash'] // tried in order if the chosen model is busy or missing
+const RETRY = new Set([429, 500, 502, 503, 504])
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+function parseResult(json) {
+  const text = (json.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('')
+  const clean = text.replace(/^```json\s*|```$/g, '').trim()
+  const out = JSON.parse(clean)
+  if (!Array.isArray(out.scenes) || out.scenes.length === 0) throw new Error('No scenes came back')
+  return out
+}
+
 export async function analyzeVideo(file, apiKey, model) {
-  const data = await toBase64(file)
-  const body = {
+  const data = await toBase64(file) // encode once, reuse for every retry
+  const body = JSON.stringify({
     contents: [{ parts: [
       { inline_data: { mime_type: file.type || 'video/mp4', data } },
       { text: PROMPT },
     ] }],
     generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
+  })
+  const models = [model, ...FALLBACKS.filter((m) => m !== model)]
+  let lastErr = 'Gemini is busy right now. Please try again in a minute.'
+  let fatal = null
+  for (const m of models) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body }
+        )
+        const json = await res.json().catch(() => ({}))
+        if (res.ok) return parseResult(json)
+        lastErr = json?.error?.message || `Gemini error ${res.status}`
+        if (res.status === 404) break // this model name does not exist, try the next one
+        if (!RETRY.has(res.status)) { fatal = new Error(lastErr); throw fatal } // bad key, too large, etc.
+      } catch (e) {
+        if (e === fatal) throw e
+        lastErr = e.message || lastErr // network error or invalid JSON: retry
+      }
+      if (attempt < 2) await sleep(2500 * (attempt + 1))
+    }
   }
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(body) }
-  )
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json?.error?.message || `Gemini error ${res.status}`)
-  const text = (json.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('')
-  const clean = text.replace(/^```json\s*|```$/g, '').trim()
-  let out
-  try { out = JSON.parse(clean) } catch { throw new Error('Gemini returned something that was not valid JSON. Try again.') }
-  if (!Array.isArray(out.scenes) || out.scenes.length === 0) throw new Error('No scenes came back. Try again.')
-  return out
+  throw new Error(lastErr)
 }
